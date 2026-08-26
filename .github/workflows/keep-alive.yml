@@ -1,0 +1,32 @@
+name: Supabase Keep-Alive
+ 
+on:
+  schedule:
+    # Runs once a day at 09:00 UTC — well inside Supabase's 7-day pause window
+    - cron: "0 9 * * *"
+  workflow_dispatch: {} # lets you trigger it manually from the Actions tab to test
+ 
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase products table
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          response=$(curl -s -w "\nHTTP_STATUS:%{http_code}" \
+            "$SUPABASE_URL/rest/v1/products?select=id&limit=1" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY")
+ 
+          status=$(echo "$response" | grep "HTTP_STATUS" | cut -d: -f2)
+          body=$(echo "$response" | sed '/HTTP_STATUS/d')
+ 
+          echo "Supabase responded with status: $status"
+          echo "Response body: $body"
+ 
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Supabase keep-alive ping failed with status $status"
+            exit 1
+          fi
